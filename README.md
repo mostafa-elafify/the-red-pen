@@ -25,7 +25,10 @@ A student gets a paper back with red marks and a number at the top. What they al
 - Every cause is labelled a **likely** cause with a confidence badge, and the student can change it from a dropdown. A confident wrong diagnosis would be worse than none.
 - The demo uses a **synthetic sample paper** (fake student name, fake marks), and the app says so on screen.
 - If the model is unreachable, the app says the diagnosis ran on **local rules** instead of silently pretending it was AI.
-- Images are processed in the browser. Nothing is uploaded to a server; there is no backend, no analytics and no tracking.
+- **The default path makes zero network requests.** The sample paper, the editable rows, the diagnosis and the practice questions all run on rules inside the page. Nothing typed into the demo leaves the browser.
+- AI diagnosis is an **explicit opt-in** switch. Only then does the app send the question text, the student's answer and the marks to a free external service (Pollinations), as a single **POST** request. There is no GET fallback, so that text never lands in a URL, browser history or a proxy log.
+- The opt-in warning says, in plain words, what leaves the browser and warns against using it on another student's real data.
+- Images are processed in the browser; there is no backend, no analytics and no tracking.
 - No API keys or secrets in this repository.
 
 ## How it works
