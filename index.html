@@ -284,6 +284,51 @@ function applyLang(){
   if (S.result) renderShare();
 }
 
+
+/* ---------------- OCR (Tesseract.js, loaded on demand) ---------------- */
+function ensureTesseract(){
+  if(window.Tesseract) return Promise.resolve(true);
+  return new Promise((res)=>{
+    const s=document.createElement("script");
+    s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js";
+    s.onload=()=>res(true); s.onerror=()=>res(false);
+    document.head.appendChild(s);
+  });
+}
+
+async function runOCR(dataUrl, onProgress){
+  const ok = await ensureTesseract();
+  if(!ok) return null;
+  try{
+    const worker = await Tesseract.createWorker(["ara","eng"], 1, {
+      logger: m => { if(onProgress && m.status==="recognizing text") onProgress(m.progress); }
+    });
+    const { data } = await worker.recognize(dataUrl);
+    await worker.terminate();
+    return (data && data.text) ? data.text : null;
+  }catch(e){ return null; }
+}
+
+async function structureWithAI(rawText){
+  const prompt = `This is OCR text from a corrected exam paper. Extract each question into JSON:
+[{"q":"the question text","a":"the student's answer as written","lost":marks lost (number),"total":marks for the question (number)}]
+Rules: if a mark value is unclear use 0 and the app will ask the student. Never invent an answer that is not in the text. Return JSON only.
+OCR text:
+"""
+${rawText.slice(0,4000)}
+"""`;
+  const raw = await askModel(prompt);
+  const arr = parseJSON(raw);
+  if(!Array.isArray(arr) || !arr.length) return null;
+  return arr.map(x=>({
+    q: String(x.q||"").slice(0,300),
+    a: String(x.a||"").slice(0,300),
+    lost: Number(x.lost)||0,
+    total: Number(x.total)||1,
+    conf:"low", cause:""
+  }));
+}
+
 /* ---------------- step 1: input ---------------- */
 function wireInput(){
   const drop = $("#drop"), file = $("#fileInput");
@@ -312,12 +357,30 @@ function loadSample(){
 function loadImage(file){
   if(!/^image\//.test(file.type)) return;
   const r = new FileReader();
-  r.onload = ()=>{
+  r.onload = async ()=>{
     S.imageData = r.result;
     const thumb = $("#thumb"); thumb.src = r.result; thumb.classList.remove("hide");
-    // A photo needs the student to type what is on it: we do not guess handwriting.
     S.items = [{ q:"", a:"", lost:0, total:1, conf:"low", cause:"" }];
     goStep2(true);
+    // Try to read the page. Everything it reads is marked low-confidence and stays editable.
+    const banner = $("#reviewBanner");
+    banner.innerHTML = `<span id="ocrMsg">${LANG==="ar"?"بنجرب نقرا الصورة…":"Trying to read the image…"}</span>`;
+    const text = await runOCR(r.result, (p)=>{ const m=$("#ocrMsg"); if(m) m.textContent = (LANG==="ar"?"بنجرب نقرا الصورة… ":"Reading the image… ") + Math.round(p*100) + "%"; });
+    if(text && text.trim().length > 12){
+      const items = await structureWithAI(text);
+      if(items && items.length){
+        S.items = items;
+        banner.innerHTML = (LANG==="ar"
+          ? "قرأنا الصورة آليًا وده اللي طلع. <b>كل خانة محتاجة مراجعة</b> — صحّح أي رقم أو كلمة قبل التشخيص."
+          : "We read the image automatically and this is what came out. <b>Every row needs a check</b> — fix any number or word before diagnosing.");
+        renderItems();
+        return;
+      }
+    }
+    banner.innerHTML = (LANG==="ar"
+      ? "الصورة اتحمّلت بس مقدرناش نقرا النص منها بثقة. اكتب السؤال وإجابتك والدرجة تحت — التطبيق مش بيخمّن عشان ميقولش سبب غلط بثقة."
+      : "The image loaded but the text could not be read reliably. Type each question, answer and mark below — the app does not guess, so it never asserts a wrong cause.");
+    renderItems();
   };
   r.readAsDataURL(file);
 }
