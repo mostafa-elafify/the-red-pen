@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Red Pen — القلم الأحمر</title>
+<meta name="description" content="Turn a corrected exam paper into a diagnosis of what actually cost you marks.">
+<style>
+  :root{
+    --bg:#0e1116; --panel:#161b23; --panel2:#1d242e; --line:#2a3341;
+    --ink:#e8edf4; --muted:#93a1b3; --red:#e5484d; --redsoft:#3a1a1d;
+    --green:#3fb950; --amber:#d29922; --blue:#4c8dff;
+    --r:14px; --max:960px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI",system-ui,-apple-system,"Noto Naskh Arabic",Tahoma,sans-serif;
+    line-height:1.55}
+  html[dir=ltr] body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+  a{color:var(--blue)}
+  .wrap{max-width:var(--max);margin:0 auto;padding:20px 18px 64px}
+  header.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px}
+  .pen{width:26px;height:26px;flex:0 0 auto}
+  .spacer{flex:1}
+  .lang{border:1px solid var(--line);background:var(--panel);color:var(--muted);
+    border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer}
+  .lang:hover{color:var(--ink);border-color:#3a4657}
+  .tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+  .tag.warn{color:var(--amber);border-color:#4a3a12;background:#241c07}
+  h1{font-size:26px;line-height:1.25;margin:16px 0 6px}
+  h2{font-size:18px;margin:0 0 10px}
+  p.lead{color:var(--muted);margin:0 0 22px;max-width:62ch}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin:0 0 16px}
+  .card.tight{padding:14px}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--ink);padding:10px 16px;transition:.15s}
+  button:hover{border-color:#3f4c5f;background:#232b36}
+  button.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+  button.primary:hover{background:#cf3f44;border-color:#cf3f44}
+  button.ghost{background:transparent}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .drop{border:2px dashed #33404f;border-radius:var(--r);padding:26px;text-align:center;
+    background:#12171e;transition:.15s}
+  .drop.hot{border-color:var(--red);background:#1a1418}
+  .drop p{margin:6px 0;color:var(--muted);font-size:14px}
+  .hint{font-size:13px;color:var(--muted)}
+  .banner{display:flex;gap:10px;align-items:flex-start;background:#241c07;border:1px solid #4a3a12;
+    color:#f0d48a;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:14px}
+  .banner.info{background:#0f1b2b;border-color:#1f3554;color:#a8c6f0}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:start;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:12.5px;text-transform:none}
+  input,select,textarea{font:inherit;background:#0f141a;border:1px solid var(--line);
+    color:var(--ink);border-radius:8px;padding:7px 9px;width:100%}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:#3f5f8f}
+  .conf{font-size:11px;border-radius:999px;padding:2px 8px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .conf.low{color:var(--amber);border-color:#4a3a12;background:#241c07}
+  .num{font-variant-numeric:tabular-nums}
+  .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .stat b{display:block;font-size:26px;line-height:1.1}
+  .stat span{font-size:12.5px;color:var(--muted)}
+  .bar{height:10px;border-radius:999px;background:#0f141a;overflow:hidden;margin-top:8px}
+  .bar>i{display:block;height:100%;background:var(--red)}
+  .cause{display:flex;gap:12px;align-items:center;margin:10px 0}
+  .cause .lbl{width:150px;font-size:13.5px;flex:0 0 auto}
+  .cause .track{flex:1;height:12px;background:#0f141a;border-radius:999px;overflow:hidden}
+  .cause .track>i{display:block;height:100%}
+  .cause .val{width:56px;text-align:end;font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted)}
+  .item{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:#12171e}
+  .item h4{margin:0 0 6px;font-size:14.5px}
+  .item .ans{color:var(--muted);font-size:13.5px}
+  .chip{display:inline-block;font-size:12px;border-radius:999px;padding:2px 9px;border:1px solid var(--line);color:var(--muted);margin-inline-end:6px}
+  .chip.red{color:#ff9ea1;border-color:#5a2427;background:var(--redsoft)}
+  .skeleton{height:14px;border-radius:6px;background:linear-gradient(90deg,#1a212b,#232c38,#1a212b);
+    background-size:200% 100%;animation:sh 1.2s infinite}
+  @keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  .share{background:linear-gradient(160deg,#1a1013,#12171e 60%);border:1px solid #4a2a2e;
+    border-radius:16px;padding:22px;max-width:420px}
+  .share .big{font-size:38px;font-weight:800;color:#ff8f93;line-height:1.05}
+  .foot{margin-top:28px;color:#6b7a8d;font-size:12.5px;border-top:1px solid var(--line);padding-top:14px}
+  .foot a{color:#8fa8c8}
+  .hide{display:none!important}
+  .file{display:none}
+  .thumb{max-width:100%;border-radius:10px;border:1px solid var(--line);margin-top:12px}
+  @media (max-width:560px){
+    h1{font-size:22px}
+    .cause .lbl{width:104px;font-size:12.5px}
+    .card{padding:14px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="logo">
+      <svg class="pen" viewBox="0 0 24 24" fill="none" stroke="#e5484d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path><path d="M2 2l7.586 7.586"></path><circle cx="11" cy="11" r="2"></circle>
+      </svg>
+      <span data-i18n="appName">The Red Pen</span>
+    </div>
+    <span class="tag" data-i18n="tagline">تشخيص الدرجات المفقودة</span>
+    <span class="spacer"></span>
+    <button class="lang" id="langBtn">EN</button>
+  </header>
+
+  <h1 data-i18n="h1">صور ورقة امتحانك بعد التصحيح، واعرف كل درجة ضاعت راحت فين.</h1>
+  <p class="lead" data-i18n="lead">التطبيق يقرا الأسئلة والدرجات، ويسألك تتأكد من اللي اتقرا، وبعدها يقولك أسباب فقدان الدرجات ويجهز لك تدريب على أضعف المفاهيم.</p>
+
+  <div class="banner info" id="privacyNote" data-i18n="privacy">
+    الصور بتتعالج في متصفحك، ومبتترفعش على أي سيرفر. الورقة التجريبية اللي في التطبيق وهمية بالكامل: اسم وهمي ودرجات وهمية.
+  </div>
+
+  <!-- STEP 1 -->
+  <section class="card" id="step1">
+    <h2 data-i18n="step1">١. هات الورقة</h2>
+    <div class="drop" id="drop">
+      <p><b data-i18n="dropMain">اسحب صورة الورقة هنا</b></p>
+      <p data-i18n="dropSub">أو اختار صورة من جهازك، أو جرّب الورقة التجريبية</p>
+      <div class="row" style="justify-content:center;margin-top:12px">
+        <button id="pickBtn" data-i18n="pick">اختار صورة</button>
+        <button class="primary" id="sampleBtn" data-i18n="sample">استخدم الورقة التجريبية</button>
+      </div>
+      <input class="file" type="file" id="fileInput" accept="image/*">
+    </div>
+    <img class="thumb hide" id="thumb" alt="">
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="card hide" id="step2">
+    <h2 data-i18n="step2">٢. راجع اللي اتقرا</h2>
+    <div class="banner" id="reviewBanner" data-i18n="reviewNote">
+      الأرقام دي مقروءة آليًا وممكن تكون غلط. عدّل أي خانة قبل التشخيص — التشخيص بيتبني على اللي مكتوب هنا.
+    </div>
+    <div id="itemsWrap"></div>
+    <div class="row" style="margin-top:12px">
+      <button id="addItemBtn" data-i18n="addItem">أضف سؤال</button>
+      <span class="spacer"></span>
+      <button class="primary" id="diagnoseBtn" data-i18n="diagnose">شخّص الدرجات</button>
+    </div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="card hide" id="step3">
+    <h2 data-i18n="step3">٣. التشخيص</h2>
+    <div id="status" class="hint" style="margin-bottom:12px"></div>
+    <div id="results"></div>
+  </section>
+
+  <!-- STEP 4 -->
+  <section class="card hide" id="step4">
+    <h2 data-i18n="step4">٤. درّبني على الضعف</h2>
+    <div id="practice"></div>
+  </section>
+
+  <!-- STEP 5 -->
+  <section class="card hide" id="step5">
+    <h2 data-i18n="step5">٥. كارت المشاركة</h2>
+    <div class="share" id="shareCard">
+      <div class="hint" data-i18n="shareKicker">القلم الأحمر — تشخيص ورقة مصححة</div>
+      <div class="big" id="shareBig">—</div>
+      <div id="shareSub" style="margin-top:6px;color:#c9b7b9;font-size:14px"></div>
+      <div style="margin-top:14px;font-size:12px;color:#8b7c7e" id="shareFoot"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="shareBtn" data-i18n="downloadCard">نزّل الكارت</button>
+      <button class="ghost" id="restartBtn" data-i18n="restart">ابدأ من جديد</button>
+    </div>
+  </section>
+
+  <div class="foot">
+    <span data-i18n="footBuilt">مبني لـ Ryze Hacks 2026 — قسم Undergraduate.</span>
+    <span data-i18n="footAI">الذكاء الاصطناعي بيساعد في التشخيص؛ وكل سبب معروض هو "سبب متوقع" وتقدر تعدّله.</span>
+    <a href="https://github.com/mostafa-elafify/the-red-pen" target="_blank" rel="noopener">GitHub</a>
+  </div>
+</div>
+<script>
+/* The Red Pen — القلم الأحمر
+   Solo build for Ryze Hacks 2026 (Undergraduate division).
+   Everything runs in the browser. No keys, no uploads, no tracking. */
+
+/* ---------------- i18n ---------------- */
+const I18N = {
+  ar: {
+    appName:"The Red Pen", tagline:"تشخيص الدرجات المفقودة",
+    h1:"صور ورقة امتحانك بعد التصحيح، واعرف كل درجة ضاعت راحت فين.",
+    lead:"التطبيق يقرا الأسئلة والدرجات، ويسألك تتأكد من اللي اتقرا، وبعدها يقولك أسباب فقدان الدرجات ويجهز لك تدريب على أضعف المفاهيم.",
+    privacy:"الصور بتتعالج في متصفحك، ومبتترفعش على أي سيرفر. الورقة التجريبية اللي في التطبيق وهمية بالكامل: اسم وهمي ودرجات وهمية.",
+    step1:"١. هات الورقة", dropMain:"اسحب صورة الورقة هنا", dropSub:"أو اختار صورة من جهازك، أو جرّب الورقة التجريبية",
+    pick:"اختار صورة", sample:"استخدم الورقة التجريبية",
+    step2:"٢. راجع اللي اتقرا",
+    reviewNote:"الأرقام دي مقروءة آليًا وممكن تكون غلط. عدّل أي خانة قبل التشخيص — التشخيص بيتبني على اللي مكتوب هنا.",
+    addItem:"أضف سؤال", diagnose:"شخّص الدرجات",
+    step3:"٣. التشخيص", step4:"٤. درّبني على الضعف", step5:"٥. كارت المشاركة",
+    shareKicker:"القلم الأحمر — تشخيص ورقة مصححة", downloadCard:"نزّل الكارت", restart:"ابدأ من جديد",
+    footBuilt:"مبني لـ Ryze Hacks 2026 — قسم Undergraduate.",
+    footAI:"الذكاء الاصطناعي بيساعد في التشخيص؛ وكل سبب معروض هو «سبب متوقع» وتقدر تعدّله.",
+    sampleBadge:"ورقة تجريبية", realBadge:"ورقتك",
+    q:"السؤال", yourAnswer:"إجابتك", lost:"درجات ضائعة", of:"من", cause:"السبب المتوقع",
+    confHigh:"ثقة عالية", confMed:"ثقة متوسطة", confLow:"راجعها",
+    causes:{misconception:"مفهوم غلط", careless:"استعجال أو حساب", incomplete:"إجابة ناقصة", misread:"فهم السؤال غلط", unprepared:"مش متذاكر"},
+    totalLost:"درجة ضائعة", outOf:"من إجمالي", topCauses:"أكبر أسباب الضياع",
+    perItem:"تفصيل كل سؤال", practiceTitle:"٥ أسئلة على أضعف المفاهيم", practiceBtn:"ولّد التدريب",
+    practiceLoading:"بنجهز التدريب…", showAnswer:"اعرض الإجابة",
+    statusThinking:"بنسأل الموديل…", statusOffline:"الذكاء الاصطناعي مش متاح دلوقتي، فالتشخيص اتعمل بقواعد محلية — وده مكتوب في النتايج.",
+    statusDone:"التشخيص خلص.", analyzing:"بنجهز…",
+    shareTitle:(n,t)=>`فقدت ${n} من ${t} درجة`, shareSub:(c)=>`أكبر سبب: ${c}`,
+    copyPractice:"انسخ الأسئلة", copied:"اتنسخت", 
+    editHint:"تقدر تغيّر السبب من القائمة لو مش مظبوط."
+  },
+  en: {
+    appName:"The Red Pen", tagline:"Where your marks actually went",
+    h1:"Photograph a corrected exam paper and see exactly where each mark went.",
+    lead:"The app reads the questions and the marks, asks you to confirm what it read, then explains what cost you marks and builds practice on your weakest concepts.",
+    privacy:"Images are processed in your browser and never uploaded. The sample paper inside the app is entirely synthetic: fake name, fake marks.",
+    step1:"1. Get the paper", dropMain:"Drop a photo of the paper here", dropSub:"or pick an image from your device, or try the sample paper",
+    pick:"Choose image", sample:"Use the sample paper",
+    step2:"2. Check what was read",
+    reviewNote:"These numbers were read automatically and can be wrong. Edit any field before diagnosing — the diagnosis runs on what is written here.",
+    addItem:"Add a question", diagnose:"Diagnose the marks",
+    step3:"3. The diagnosis", step4:"4. Practice the weak spots", step5:"5. Share card",
+    shareKicker:"The Red Pen — diagnosis of a corrected paper", downloadCard:"Download card", restart:"Start over",
+    footBuilt:"Built for Ryze Hacks 2026 — Undergraduate division.",
+    footAI:"AI helps with the diagnosis; every cause shown is a *likely* cause and you can change it.",
+    sampleBadge:"Sample paper", realBadge:"Your paper",
+    q:"Question", yourAnswer:"Your answer", lost:"Marks lost", of:"of", cause:"Likely cause",
+    confHigh:"high confidence", confMed:"medium", confLow:"check this",
+    causes:{misconception:"Wrong concept", careless:"Slip or arithmetic", incomplete:"Incomplete answer", misread:"Misread the question", unprepared:"Not studied"},
+    totalLost:"marks lost", outOf:"out of", topCauses:"Biggest causes",
+    perItem:"Question by question", practiceTitle:"5 questions on your weakest concepts", practiceBtn:"Generate practice",
+    practiceLoading:"Building practice…", showAnswer:"Show answer",
+    statusThinking:"Asking the model…", statusOffline:"The model is unavailable right now, so the diagnosis ran on local rules — that is stated in the results.",
+    statusDone:"Diagnosis complete.", analyzing:"Working…",
+    shareTitle:(n,t)=>`I lost ${n} of ${t} marks`, shareSub:(c)=>`Biggest cause: ${c}`,
+    copyPractice:"Copy questions", copied:"Copied",
+    editHint:"You can change a cause from the dropdown if it is wrong."
+  }
+};
+let LANG = (localStorage.getItem("rp_lang") || "ar");
+const t = (k) => I18N[LANG][k];
+
+/* ---------------- sample paper (synthetic) ---------------- */
+const SAMPLE = {
+  meta: { subject:{ar:"رياضيات — الصف الثالث الثانوي (نموذج)", en:"Maths — Grade 12 (sample)"},
+          name:{ar:"طالب تجريبي", en:"Sample Student"},
+          total:20, note:{ar:"ورقة وهمية للعرض فقط", en:"Synthetic paper, demo only"} },
+  items: [
+    { q:{ar:"حل المعادلة: 2س + 5 = 17", en:"Solve: 2x + 5 = 17"},
+      a:{ar:"س = 11", en:"x = 11"}, lost:2, total:4, conf:"low" },
+    { q:{ar:"اشتق: د(س) = س³ + 2س", en:"Differentiate: f(x) = x³ + 2x"},
+      a:{ar:"3س² + 2", en:"3x² + 2"}, lost:0, total:4, conf:"high" },
+    { q:{ar:"ما هو ميل الخط العمودي على خط ميله 1/2؟", en:"Slope of the line perpendicular to a line with slope 1/2?"},
+      a:{ar:"2", en:"2"}, lost:3, total:3, conf:"high" },
+    { q:{ar:"أوجد مساحة مثلث أضلاعه 3 و4 والزاوية بينهما 30°", en:"Area of a triangle with sides 3 and 4 and included angle 30°"},
+      a:{ar:"12", en:"12"}, lost:4, total:4, conf:"medium" },
+    { q:{ar:"اثبت أن مجموع زوايا المثلث 180°", en:"Prove the angles of a triangle sum to 180°"},
+      a:{ar:"(سيبها فاضية)", en:"(left blank)"}, lost:5, total:5, conf:"high" }
+  ]
+};
+
+/* ---------------- state ---------------- */
+const S = { items:[], sample:false, imageData:null, ai:null, result:null, practice:null };
+
+/* ---------------- helpers ---------------- */
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, html) => { const n=document.createElement(tag); if(cls)n.className=cls; if(html!=null)n.innerHTML=html; return n; };
+const esc = (s) => String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const t2 = (v) => (typeof v === "string") ? v : (v && v[LANG]) || (v && v.ar) || (v && v.en) || "";
+
+/* ---------------- i18n render ---------------- */
+function applyLang(){
+  document.documentElement.lang = LANG;
+  document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
+  $("#langBtn").textContent = LANG === "ar" ? "EN" : "ع";
+  document.querySelectorAll("[data-i18n]").forEach(n=>{
+    const k = n.getAttribute("data-i18n");
+    if (typeof t(k) === "string") n.textContent = t(k);
+  });
+  if (S.items.length) renderItems();
+  if (S.result) renderResults();
+  if (S.practice) renderPractice();
+  if (S.result) renderShare();
+}
+
+/* ---------------- step 1: input ---------------- */
+function wireInput(){
+  const drop = $("#drop"), file = $("#fileInput");
+  $("#pickBtn").onclick = ()=> file.click();
+  drop.onclick = (e)=>{ if(e.target===drop) file.click(); };
+  ["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("hot");}));
+  ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("hot");}));
+  drop.addEventListener("drop", e=>{ const f=e.dataTransfer.files && e.dataTransfer.files[0]; if(f) loadImage(f); });
+  file.onchange = ()=> { if(file.files[0]) loadImage(file.files[0]); };
+  $("#sampleBtn").onclick = ()=> loadSample();
+  $("#addItemBtn").onclick = ()=> { S.items.push({q:"",a:"",lost:0,total:1,conf:"low",cause:""}); renderItems(); };
+  $("#diagnoseBtn").onclick = ()=> diagnose();
+  $("#restartBtn").onclick = ()=> location.reload();
+  $("#langBtn").onclick = ()=>{ LANG = LANG==="ar"?"en":"ar"; localStorage.setItem("rp_lang",LANG); applyLang(); };
+}
+
+function loadSample(){
+  S.sample = true;
+  S.items = SAMPLE.items.map(x=>({ q:t2(x.q), a:t2(x.a), lost:x.lost, total:x.total, conf:x.conf, cause:"" }));
+  const thumb = $("#thumb");
+  thumb.src = sampleImage();
+  thumb.classList.remove("hide");
+  goStep2();
+}
+
+function loadImage(file){
+  if(!/^image\//.test(file.type)) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    S.imageData = r.result;
+    const thumb = $("#thumb"); thumb.src = r.result; thumb.classList.remove("hide");
+    // A photo needs the student to type what is on it: we do not guess handwriting.
+    S.items = [{ q:"", a:"", lost:0, total:1, conf:"low", cause:"" }];
+    goStep2(true);
+  };
+  r.readAsDataURL(file);
+}
+
+function goStep2(fromPhoto){
+  $("#step1").classList.add("hide");
+  $("#step2").classList.remove("hide");
+  const b = $("#reviewBanner");
+  b.innerHTML = fromPhoto
+    ? (LANG==="ar"
+        ? "الصورة اتقرأت كصورة فقط. اكتب السؤال وإجابتك والدرجة اللي ضاعت من الجدول تحت — التطبيق مش بيخمّن خط اليد، عشان ميقولش سبب غلط بثقة."
+        : "The photo was loaded but its handwriting was not guessed. Type each question, your answer and the marks lost below — the app does not guess handwriting, so it never asserts a wrong cause.")
+    : (LANG==="ar"
+        ? "الورقة دي <b>تجريبية وهمية</b> (اسم وهمي ودرجات وهمية). راجع أي خانة وعدّلها قبل التشخيص."
+        : "This is a <b>synthetic sample paper</b> (fake name, fake marks). Check and edit any field before diagnosing.");
+  renderItems();
+}
+
+/* ---------------- step 2: editable items ---------------- */
+function renderItems(){
+  const w = $("#itemsWrap"); w.innerHTML = "";
+  const head = el("div","hint");
+  head.style.marginBottom = "8px";
+  head.innerHTML = S.sample
+    ? `<span class="chip red">${esc(t("sampleBadge"))}</span>`
+    : `<span class="chip">${esc(t("realBadge"))}</span>`;
+  w.appendChild(head);
+
+  S.items.forEach((it,i)=>{
+    const box = el("div","item");
+    const low = it.conf === "low" || it.conf === "medium";
+    box.innerHTML = `
+      <h4>${esc(t("q"))} ${i+1} ${low?`<span class="conf low">${esc(t(it.conf==="low"?"confLow":"confMed"))}</span>`:`<span class="conf">${esc(t("confHigh"))}</span>`}</h4>
+      <div class="row" style="align-items:flex-start">
+        <div style="flex:1 1 240px">
+          <label class="hint">${esc(t("q"))}</label>
+          <input data-i="${i}" data-f="q" value="${esc(it.q)}">
+        </div>
+        <div style="flex:1 1 200px">
+          <label class="hint">${esc(t("yourAnswer"))}</label>
+          <input data-i="${i}" data-f="a" value="${esc(it.a)}">
+        </div>
+        <div style="width:88px">
+          <label class="hint">${esc(t("lost"))}</label>
+          <input class="num" type="number" min="0" step="0.5" data-i="${i}" data-f="lost" value="${it.lost}">
+        </div>
+        <div style="width:88px">
+          <label class="hint">${esc(t("of"))}</label>
+          <input class="num" type="number" min="0" step="0.5" data-i="${i}" data-f="total" value="${it.total}">
+        </div>
+      </div>`;
+    box.querySelectorAll("input").forEach(inp=>{
+      inp.oninput = ()=>{
+        const j = +inp.dataset.i, f = inp.dataset.f;
+        S.items[j][f] = (f==="lost"||f==="total") ? Number(inp.value||0) : inp.value;
+      };
+    });
+    w.appendChild(box);
+  });
+  const sum = S.items.reduce((a,b)=>a+Number(b.lost||0),0);
+  const tot = S.items.reduce((a,b)=>a+Number(b.total||0),0);
+  const foot = el("div","hint");
+  foot.style.marginTop="10px";
+  foot.innerHTML = `${esc(t("totalLost"))}: <b class="num">${sum}</b> ${esc(t("outOf"))} <span class="num">${tot}</span>`;
+  w.appendChild(foot);
+}
+
+/* ---------------- step 3: diagnosis ---------------- */
+async function askModel(prompt){
+  // Pollinations: free, no key, CORS-friendly. POST first, GET fallback.
+  try{
+    const r = await fetch("https://text.pollinations.ai/openai", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ model:"openai", messages:[
+        {role:"system", content:"You are an exam-diagnosis assistant. Reply with strict JSON only, no markdown."},
+        {role:"user", content: prompt}
+      ], temperature:0.2 })
+    });
+    if(r.ok){
+      const j = await r.json();
+      const txt = j?.choices?.[0]?.message?.content;
+      if(txt) return txt;
+    }
+  }catch(e){ /* fall through */ }
+  try{
+    const r = await fetch("https://text.pollinations.ai/" + encodeURIComponent(prompt) + "?json=true");
+    if(r.ok) return await r.text();
+  }catch(e){}
+  return null;
+}
+
+function parseJSON(raw){
+  if(!raw) return null;
+  const s = String(raw).trim().replace(/^```(json)?/i,"").replace(/```$/,"").trim();
+  try{ return JSON.parse(s); }catch(e){}
+  const a = s.indexOf("["), b = s.lastIndexOf("]");
+  if(a>=0 && b>a){ try{ return JSON.parse(s.slice(a,b+1)); }catch(e){} }
+  const c = s.indexOf("{"), d = s.lastIndexOf("}");
+  if(c>=0 && d>c){ try{ return JSON.parse(s.slice(c,d+1)); }catch(e){} }
+  return null;
+}
+
+function localCause(it){
+  const a = (it.a||"").trim();
+  if(!a || /\(left blank\)|\(سيبها فاضية\)/.test(a)) return "unprepared";
+  if(Number(it.lost) >= Number(it.total) && a.length > 12) return "misconception";
+  if(Number(it.lost) <= 1) return "careless";
+  if(a.length < 10) return "incomplete";
+  return "misconception";
+}
+
+async function diagnose(){
+  $("#step3").classList.remove("hide");
+  const st = $("#status");
+  st.textContent = t("statusThinking");
+  $("#results").innerHTML = `<div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:80%;margin-top:10px"></div><div class="skeleton" style="width:40%;margin-top:10px"></div>`;
+  $("#diagnoseBtn").disabled = true;
+
+  const items = S.items.map((x,i)=>({ i, question:x.q, answer:x.a, lost:x.lost, total:x.total })).filter(x=>Number(x.lost)>0);
+  const prompt = `A student's corrected exam paper was entered. For each item, decide the most likely cause of the lost marks.
+Allowed causes: misconception (understood the concept wrongly), careless (slip or arithmetic), incomplete (answer stopped early or missing parts), misread (misunderstood what the question asked), unprepared (left blank or clearly not studied).
+Be conservative: if the answer text is too short or ambiguous to tell, use "incomplete" or "careless" and set confidence "low".
+Write "explain" in the same language as the question text, at most 12 words. Only diagnose the items listed (they are the ones that lost marks).
+Return a JSON array, one object per item, exactly like:
+[{"i":0,"cause":"misconception","concept":"perpendicular slope","explain":"one short sentence","confidence":"high|medium|low"}]
+Items:
+${JSON.stringify(items)}`;
+
+  let raw = await askModel(prompt);
+  let rows = parseJSON(raw);
+  if(!Array.isArray(rows) || !rows.length){
+    await new Promise(r=>setTimeout(r,1500));
+    raw = await askModel(prompt);
+    rows = parseJSON(raw);
+  }
+  let aiUsed = false;
+  if(Array.isArray(rows) && rows.length){
+    aiUsed = true;
+  } else {
+    rows = items.map(x=>({ i:x.i, cause: localCause(S.items[x.i]), concept:"", explain:"", confidence:"low" }));
+  }
+
+  const causes = {};
+  rows.forEach(r=>{
+    const i = Number(r.i);
+    if(!S.items[i] || Number(S.items[i].lost)<=0) return;
+    const cause = ["misconception","careless","incomplete","misread","unprepared"].includes(r.cause) ? r.cause : "misconception";
+    S.items[i].cause = cause;
+    S.items[i].concept = r.concept || "";
+    S.items[i].explain = r.explain || "";
+    S.items[i].confidence = (r.confidence==="high"||r.confidence==="medium") ? r.confidence : "low";
+    causes[cause] = (causes[cause]||0) + Number(S.items[i].lost||0);
+  });
+
+  S.result = { aiUsed, causes, rows };
+  st.textContent = aiUsed ? t("statusDone") : t("statusOffline");
+  renderResults();
+  $("#diagnoseBtn").disabled = false;
+  buildPractice();
+}
+
+function renderResults(){
+  const R = S.result; if(!R) return;
+  const lost = S.items.reduce((a,b)=>a+Number(b.lost||0),0);
+  const total = S.items.reduce((a,b)=>a+Number(b.total||0),0);
+  const entries = Object.entries(R.causes).sort((a,b)=>b[1]-a[1]);
+  const max = Math.max(1, ...entries.map(e=>e[1]));
+  const colors = {misconception:"#e5484d", careless:"#d29922", incomplete:"#4c8dff", misread:"#a371f7", unprepared:"#6b7a8d"};
+
+  let html = `
+    <div class="grid" style="margin-bottom:14px">
+      <div class="stat"><b class="num">${lost}</b><span>${esc(t("totalLost"))} ${esc(t("outOf"))} ${total}</span></div>
+      <div class="stat"><b class="num">${total-lost}</b><span>${LANG==="ar"?"درجة مكتسبة":"marks earned"}</span></div>
+      <div class="stat"><b class="num">${entries.length?esc(t("causes")[entries[0][0]]):"—"}</b><span>${esc(t("topCauses"))}</span></div>
+    </div>`;
+
+  if(!R.aiUsed){
+    html += `<div class="banner">${esc(t("statusOffline"))} <button id="retryAI" style="margin-inline-start:10px">${LANG==="ar"?"حاول تاني بالذكاء الاصطناعي":"Retry with AI"}</button></div>`;
+  }
+
+  html += `<h2 style="margin-top:6px">${esc(t("topCauses"))}</h2>`;
+  entries.forEach(([k,v])=>{
+    const pct = Math.round(100*v/max);
+    html += `<div class="cause">
+      <div class="lbl">${esc(t("causes")[k])}</div>
+      <div class="track"><i style="width:${pct}%;background:${colors[k]||"#e5484d"}"></i></div>
+      <div class="val num">${v}</div>
+    </div>`;
+  });
+
+  html += `<h2 style="margin-top:18px">${esc(t("perItem"))}</h2>`;
+  S.items.forEach((it,i)=>{
+    const zero = Number(it.lost) <= 0;
+    const c = it.cause || "misconception";
+    html += `<div class="item">
+      <h4>${esc(t("q"))} ${i+1} — ${esc(t("lost"))}: <span class="num">${it.lost}</span>/${it.total}
+        <span class="conf ${it.confidence==="high"?"":"low"}">${esc(t(it.confidence==="high"?"confHigh":it.confidence==="medium"?"confMed":"confLow"))}</span></h4>
+      <div class="ans">${esc(it.q)}</div>
+      <div class="ans">${esc(t("yourAnswer"))}: ${esc(it.a||"—")}</div>
+      <div style="margin-top:8px;max-width:260px">
+        ${ zero
+            ? `<span class="chip">${LANG==="ar"?"مفيش درجات ضايعة":"no marks lost"}</span>`
+            : `<select data-cause="${i}">` + Object.keys(t("causes")).map(k=>`<option value="${k}" ${k===c?"selected":""}>${esc(t("causes")[k])}</option>`).join("") + `</select>` }
+      </div>
+      ${it.explain?`<div class="ans" style="margin-top:6px">${esc(it.explain)}</div>`:""}
+    </div>`;
+  });
+  html += `<div class="hint">${esc(t("editHint"))}</div>`;
+  $("#results").innerHTML = html;
+
+  const rb = $("#retryAI");
+  if(rb) rb.onclick = ()=> diagnose();
+  $("#results").querySelectorAll("select[data-cause]").forEach(sel=>{
+    sel.onchange = ()=>{
+      const i = +sel.dataset.cause;
+      S.items[i].cause = sel.value;
+      const causes = {};
+      S.items.forEach(x=>{ causes[x.cause||"misconception"] = (causes[x.cause||"misconception"]||0) + Number(x.lost||0); });
+      S.result.causes = causes;
+      renderResults();
+    };
+  });
+  renderShare();
+}
+
+/* ---------------- step 4: practice ---------------- */
+async function buildPractice(){
+  $("#step4").classList.remove("hide");
+  $("#practice").innerHTML = `<div class="hint">${esc(t("practiceLoading"))}</div>`;
+  const weak = Object.entries(S.result.causes).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);
+  const concepts = S.items.filter(x=>x.concept).map(x=>x.concept).slice(0,4);
+  const prompt = `Write 5 short practice questions for a student whose weakest areas are: ${weak.join(", ")}${concepts.length?` (topics: ${concepts.join("; ")})`:""}.
+Return strict JSON: [{"q":"question","a":"short answer"}]. Keep each question under 25 words. No markdown.`;
+  const raw = await askModel(prompt);
+  let arr = parseJSON(raw);
+  if(!Array.isArray(arr) || !arr.length){
+    arr = weak.flatMap(c=>([
+      {q:(LANG==="ar"?`اشرح في سطرين إزاي تتجنب «${t("causes")[c]}» في سؤال زي اللي غلطت فيه.`:`In two lines, explain how you avoid "${t("causes")[c]}" next time.`), a:""},
+    ])).slice(0,2);
+    if(!arr.length) arr = [{q:(LANG==="ar"?"راجع الأسئلة اللي خسرت فيها درجات وأعد حلها من غير ما تبص على الحل.":"Redo the questions you lost marks on without looking at the solution."), a:""}];
+  }
+  S.practice = arr;
+  renderPractice();
+}
+
+function renderPractice(){
+  const p = S.practice; if(!p) return;
+  let html = `<h2>${esc(t("practiceTitle"))}</h2>`;
+  p.forEach((x,i)=>{
+    html += `<div class="item"><h4>${i+1}. ${esc(x.q)}</h4>
+      ${x.a?`<details><summary class="hint">${esc(t("showAnswer"))}</summary><div class="ans">${esc(x.a)}</div></details>`:""}
+    </div>`;
+  });
+  html += `<div class="row"><button id="copyPractice">${esc(t("copyPractice"))}</button></div>`;
+  $("#practice").innerHTML = html;
+  $("#copyPractice").onclick = async ()=>{
+    const txt = p.map((x,i)=>`${i+1}. ${x.q}${x.a?`\n   → ${x.a}`:""}`).join("\n");
+    try{ await navigator.clipboard.writeText(txt); $("#copyPractice").textContent = t("copied"); }catch(e){}
+  };
+}
+
+/* ---------------- step 5: share card ---------------- */
+function renderShare(){
+  const R = S.result; if(!R) return;
+  $("#step5").classList.remove("hide");
+  const lost = S.items.reduce((a,b)=>a+Number(b.lost||0),0);
+  const total = S.items.reduce((a,b)=>a+Number(b.total||0),0);
+  const top = Object.entries(R.causes).sort((a,b)=>b[1]-a[1])[0];
+  $("#shareBig").textContent = t("shareTitle")(lost,total);
+  $("#shareSub").textContent = top ? t("shareSub")(t("causes")[top[0]]) : "";
+  $("#shareFoot").textContent = t("footBuilt");
+  $("#shareBtn").onclick = ()=> downloadCard(lost,total,top);
+}
+
+function downloadCard(lost,total,top){
+  const W=1080,H=1080, c=document.createElement("canvas"); c.width=W; c.height=H;
+  const x=c.getContext("2d");
+  const g=x.createLinearGradient(0,0,W,H); g.addColorStop(0,"#1a1013"); g.addColorStop(.6,"#12171e"); g.addColorStop(1,"#0e1116");
+  x.fillStyle=g; x.fillRect(0,0,W,H);
+  x.strokeStyle="#4a2a2e"; x.lineWidth=6; x.strokeRect(40,40,W-80,H-80);
+  x.fillStyle="#8b7c7e"; x.font="600 34px system-ui,Segoe UI,Arial";
+  x.textAlign="center"; x.fillText(t("shareKicker"), W/2, 150);
+  x.fillStyle="#ff8f93"; x.font="800 96px system-ui,Segoe UI,Arial";
+  x.fillText(t("shareTitle")(lost,total), W/2, 400);
+  x.fillStyle="#e8edf4"; x.font="600 52px system-ui,Segoe UI,Arial";
+  if(top) x.fillText(t("shareSub")(t("causes")[top[0]]), W/2, 520);
+  x.fillStyle="#93a1b3"; x.font="400 30px system-ui,Segoe UI,Arial";
+  x.fillText(t("footBuilt"), W/2, 940);
+  const a=document.createElement("a"); a.download="red-pen-card.png"; a.href=c.toDataURL("image/png"); a.click();
+}
+
+/* ---------------- sample paper image (SVG) ---------------- */
+function sampleImage(){
+  const rows = SAMPLE.items.map((it,i)=>{
+    const y = 190 + i*96;
+    return `<text x="60" y="${y}" font-size="21" fill="#1b2430">${i+1}. ${esc(t2(it.q)).slice(0,52)}</text>
+      <text x="60" y="${y+30}" font-size="19" fill="#44536a">${esc(t2(it.a))}</text>
+      <text x="700" y="${y+18}" font-size="24" fill="#c62828" font-family="serif">${it.lost?`−${it.lost}`:"✓"}</text>`;
+  }).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="820" height="720">
+    <rect width="820" height="720" fill="#fdfcf7"/>
+    <rect x="0" y="0" width="820" height="120" fill="#f4efe2"/>
+    <text x="60" y="52" font-size="26" fill="#1b2430" font-weight="bold">${esc(t2(SAMPLE.meta.subject))}</text>
+    <text x="60" y="86" font-size="19" fill="#5a6b80">${esc(t2(SAMPLE.meta.name))} — ${esc(t2(SAMPLE.meta.note))}</text>
+    <text x="700" y="52" font-size="22" fill="#c62828" font-weight="bold">20 / 6</text>
+    ${rows}
+    <text x="60" y="690" font-size="17" fill="#8a97a8">Synthetic sample — not a real student paper.</text>
+  </svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+/* ---------------- boot ---------------- */
+wireInput();
+applyLang();
+
+if(location.search.indexOf('demo')>-1){setTimeout(()=>{loadSample();diagnose();},120);}
+
+</script>
+</body>
+</html>
