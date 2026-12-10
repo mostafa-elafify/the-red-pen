@@ -82,6 +82,10 @@
   .share .big{font-size:38px;font-weight:800;color:#ff8f93;line-height:1.05}
   .foot{margin-top:28px;color:#6b7a8d;font-size:12.5px;border-top:1px solid var(--line);padding-top:14px}
   .foot a{color:#8fa8c8}
+  .optin{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px;background:#12171e}
+  .optin label{display:flex;gap:8px;align-items:center;font-size:13.5px;cursor:pointer}
+  .optin input{width:auto;margin:0}
+  .optin .hint{margin-top:6px;font-size:12.5px;color:#8fa0b5}
   .hide{display:none!important}
   .file{display:none}
   .thumb{max-width:100%;border-radius:10px;border:1px solid var(--line);margin-top:12px}
@@ -133,6 +137,10 @@
     <h2 data-i18n="step2">٢. راجع اللي اتقرا</h2>
     <div class="banner" id="reviewBanner" data-i18n="reviewNote">
       الأرقام دي مقروءة آليًا وممكن تكون غلط. عدّل أي خانة قبل التشخيص — التشخيص بيتبني على اللي مكتوب هنا.
+    </div>
+    <div class="optin">
+      <label><input type="checkbox" id="aiOpt"> <span data-i18n="aiOptInLabel">شخّص بالذكاء الاصطناعي بدل القواعد المحلية (اختياري)</span></label>
+      <div class="hint" data-i18n="aiOptInWarn">لو فعّلت ده، نص كل سؤال وإجابتك ودرجاتك بيتبعتوا لخدمة خارجية مجانية (Pollinations) كطلب POST واحد.</div>
     </div>
     <div id="itemsWrap"></div>
     <div class="row" style="margin-top:12px">
@@ -187,7 +195,11 @@ const I18N = {
     appName:"The Red Pen", tagline:"تشخيص الدرجات المفقودة",
     h1:"صور ورقة امتحانك بعد التصحيح، واعرف كل درجة ضاعت راحت فين.",
     lead:"التطبيق يقرا الأسئلة والدرجات، ويسألك تتأكد من اللي اتقرا، وبعدها يقولك أسباب فقدان الدرجات ويجهز لك تدريب على أضعف المفاهيم.",
-    privacy:"الصور بتتعالج في متصفحك، ومبتترفعش على أي سيرفر. الورقة التجريبية اللي في التطبيق وهمية بالكامل: اسم وهمي ودرجات وهمية.",
+    privacy:"الوضع الافتراضي محلي بالكامل: الصورة ونص الإجابات بيفضلوا في المتصفح، والتشخيص بيتم بقواعد جوه الصفحة — مفيش أي طلب شبكة. الورقة التجريبية وهمية بالكامل: اسم وهمي ودرجات وهمية.",
+    aiOptInLabel:"شخّص بالذكاء الاصطناعي بدل القواعد المحلية (اختياري)",
+    aiOptInWarn:"لو فعّلت ده، نص كل سؤال وإجابتك ودرجاتك بيتبعتوا لخدمة خارجية مجانية (Pollinations) كطلب POST واحد. متفعّلوش لو الورقة فيها بيانات حقيقية لطالب تاني.",
+    statusLocal:"التشخيص اتعمل بالقواعد المحلية جوه المتصفح — مفيش أي بيانات خرجت من الصفحة.",
+    localNote:"التشخيص المحلي مبني على قواعد بسيطة (إجابة فاضية = مش متذاكر، درجات قليلة ضايعة = استعجال، إجابة قصيرة = ناقصة). فعّل الذكاء الاصطناعي لو عايز تشخيص أدق — وده هيبعت النص لبره.",
     step1:"١. هات الورقة", dropMain:"اسحب صورة الورقة هنا", dropSub:"أو اختار صورة من جهازك، أو جرّب الورقة التجريبية",
     pick:"اختار صورة", sample:"استخدم الورقة التجريبية",
     step2:"٢. راجع اللي اتقرا",
@@ -214,7 +226,11 @@ const I18N = {
     appName:"The Red Pen", tagline:"Where your marks actually went",
     h1:"Photograph a corrected exam paper and see exactly where each mark went.",
     lead:"The app reads the questions and the marks, asks you to confirm what it read, then explains what cost you marks and builds practice on your weakest concepts.",
-    privacy:"Images are processed in your browser and never uploaded. The sample paper inside the app is entirely synthetic: fake name, fake marks.",
+    privacy:"The default mode is fully local: the image and the typed answers stay in the browser and the diagnosis runs on rules inside the page — no network request at all. The sample paper is entirely synthetic: fake name, fake marks.",
+    aiOptInLabel:"Diagnose with AI instead of the local rules (optional)",
+    aiOptInWarn:"If you turn this on, each question, your answer and the marks are sent to a free external service (Pollinations) in one POST request. Leave it off if the paper contains another student's real data.",
+    statusLocal:"Diagnosis ran on the local rules inside the browser — nothing left the page.",
+    localNote:"The local diagnosis is simple rules (blank answer = not studied, small loss = slip, short answer = incomplete). Turn on AI for a sharper read — that sends the text out.",
     step1:"1. Get the paper", dropMain:"Drop a photo of the paper here", dropSub:"or pick an image from your device, or try the sample paper",
     pick:"Choose image", sample:"Use the sample paper",
     step2:"2. Check what was read",
@@ -248,20 +264,28 @@ const SAMPLE = {
           total:20, note:{ar:"ورقة وهمية للعرض فقط", en:"Synthetic paper, demo only"} },
   items: [
     { q:{ar:"حل المعادلة: 2س + 5 = 17", en:"Solve: 2x + 5 = 17"},
-      a:{ar:"س = 11", en:"x = 11"}, lost:2, total:4, conf:"low" },
+      a:{ar:"س = 11", en:"x = 11"}, lost:2, total:4, conf:"low",
+      cause:"misconception",
+      explain:{ar:"حل المعادلة بياخد ٥ من الطرفين الأول، والإجابة اتكتبت من غير الخطوة دي.", en:"Solving needs 5 subtracted from both sides first; the answer skipped that step."} },
     { q:{ar:"اشتق: د(س) = س³ + 2س", en:"Differentiate: f(x) = x³ + 2x"},
       a:{ar:"3س² + 2", en:"3x² + 2"}, lost:0, total:4, conf:"high" },
     { q:{ar:"ما هو ميل الخط العمودي على خط ميله 1/2؟", en:"Slope of the line perpendicular to a line with slope 1/2?"},
-      a:{ar:"2", en:"2"}, lost:3, total:3, conf:"high" },
+      a:{ar:"2", en:"2"}, lost:3, total:3, conf:"high",
+      cause:"misconception",
+      explain:{ar:"الميل العمودي هو المقلوب بالإشارة (−٢) مش الميل نفسه.", en:"A perpendicular slope is the negative reciprocal (−2), not the same value."} },
     { q:{ar:"أوجد مساحة مثلث أضلاعه 3 و4 والزاوية بينهما 30°", en:"Area of a triangle with sides 3 and 4 and included angle 30°"},
-      a:{ar:"12", en:"12"}, lost:4, total:4, conf:"medium" },
+      a:{ar:"12", en:"12"}, lost:4, total:4, conf:"medium",
+      cause:"misconception",
+      explain:{ar:"مساحة المثلث = ½ × ٣ × ٤ × جا٣٠ = ٣، مش حاصل الضرب المباشر.", en:"Area = ½ × 3 × 4 × sin30 = 3, not the plain product."} },
     { q:{ar:"اثبت أن مجموع زوايا المثلث 180°", en:"Prove the angles of a triangle sum to 180°"},
-      a:{ar:"(سيبها فاضية)", en:"(left blank)"}, lost:5, total:5, conf:"high" }
+      a:{ar:"(سيبها فاضية)", en:"(left blank)"}, lost:5, total:5, conf:"high",
+      cause:"unprepared",
+      explain:{ar:"السؤال اتساب فاضي بالكامل.", en:"The question was left completely blank."} }
   ]
 };
 
 /* ---------------- state ---------------- */
-const S = { items:[], sample:false, imageData:null, ai:null, result:null, practice:null };
+const S = { items:[], sample:false, imageData:null, ai:null, result:null, practice:null, aiOptIn:false };
 
 /* ---------------- helpers ---------------- */
 const $ = (s) => document.querySelector(s);
@@ -342,12 +366,17 @@ function wireInput(){
   $("#addItemBtn").onclick = ()=> { S.items.push({q:"",a:"",lost:0,total:1,conf:"low",cause:""}); renderItems(); };
   $("#diagnoseBtn").onclick = ()=> diagnose();
   $("#restartBtn").onclick = ()=> location.reload();
+  const opt = $("#aiOpt");
+  if(opt) opt.onchange = ()=>{ S.aiOptIn = !!opt.checked; };
   $("#langBtn").onclick = ()=>{ LANG = LANG==="ar"?"en":"ar"; localStorage.setItem("rp_lang",LANG); applyLang(); };
 }
 
 function loadSample(){
   S.sample = true;
-  S.items = SAMPLE.items.map(x=>({ q:t2(x.q), a:t2(x.a), lost:x.lost, total:x.total, conf:x.conf, cause:"" }));
+  S.items = SAMPLE.items.map(x=>({
+    q:t2(x.q), a:t2(x.a), lost:x.lost, total:x.total, conf:x.conf,
+    cause:x.cause || "", explain:x.explain ? t2(x.explain) : "", concept:""
+  }));
   const thumb = $("#thumb");
   thumb.src = sampleImage();
   thumb.classList.remove("hide");
@@ -450,7 +479,8 @@ function renderItems(){
 
 /* ---------------- step 3: diagnosis ---------------- */
 async function askModel(prompt){
-  // Pollinations: free, no key, CORS-friendly. POST first, GET fallback.
+  /* POST only. No GET fallback: a GET would put the student's text in the URL,
+     where it lands in browser history and proxy logs. */
   try{
     const r = await fetch("https://text.pollinations.ai/openai", {
       method:"POST",
@@ -460,17 +490,10 @@ async function askModel(prompt){
         {role:"user", content: prompt}
       ], temperature:0.2 })
     });
-    if(r.ok){
-      const j = await r.json();
-      const txt = j?.choices?.[0]?.message?.content;
-      if(txt) return txt;
-    }
-  }catch(e){ /* fall through */ }
-  try{
-    const r = await fetch("https://text.pollinations.ai/" + encodeURIComponent(prompt) + "?json=true");
-    if(r.ok) return await r.text();
-  }catch(e){}
-  return null;
+    if(!r.ok) return null;
+    const j = await r.json();
+    return j?.choices?.[0]?.message?.content || null;
+  }catch(e){ return null; }
 }
 
 function parseJSON(raw){
@@ -493,15 +516,28 @@ function localCause(it){
   return "misconception";
 }
 
+function localRows(){
+  return S.items.map((x,i)=>({
+    i,
+    cause: x.cause || localCause(x),
+    concept: x.concept || "",
+    explain: x.explain || "",
+    confidence: x.confidence || "low"
+  }));
+}
+
 async function diagnose(){
   $("#step3").classList.remove("hide");
   const st = $("#status");
-  st.textContent = t("statusThinking");
   $("#results").innerHTML = `<div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:80%;margin-top:10px"></div><div class="skeleton" style="width:40%;margin-top:10px"></div>`;
   $("#diagnoseBtn").disabled = true;
 
-  const items = S.items.map((x,i)=>({ i, question:x.q, answer:x.a, lost:x.lost, total:x.total })).filter(x=>Number(x.lost)>0);
-  const prompt = `A student's corrected exam paper was entered. For each item, decide the most likely cause of the lost marks.
+  let rows = null, aiUsed = false;
+
+  if(S.aiOptIn){
+    st.textContent = t("statusThinking");
+    const items = S.items.map((x,i)=>({ i, question:x.q, answer:x.a, lost:x.lost, total:x.total })).filter(x=>Number(x.lost)>0);
+    const prompt = `A student's corrected exam paper was entered. For each item, decide the most likely cause of the lost marks.
 Allowed causes: misconception (understood the concept wrongly), careless (slip or arithmetic), incomplete (answer stopped early or missing parts), misread (misunderstood what the question asked), unprepared (left blank or clearly not studied).
 Be conservative: if the answer text is too short or ambiguous to tell, use "incomplete" or "careless" and set confidence "low".
 Write "explain" in the same language as the question text, at most 12 words. Only diagnose the items listed (they are the ones that lost marks).
@@ -509,20 +545,17 @@ Return a JSON array, one object per item, exactly like:
 [{"i":0,"cause":"misconception","concept":"perpendicular slope","explain":"one short sentence","confidence":"high|medium|low"}]
 Items:
 ${JSON.stringify(items)}`;
+    let raw = await askModel(prompt);
+    let parsed = parseJSON(raw);
+    if(!Array.isArray(parsed) || !parsed.length){
+      await new Promise(r=>setTimeout(r,1500));
+      raw = await askModel(prompt);
+      parsed = parseJSON(raw);
+    }
+    if(Array.isArray(parsed) && parsed.length){ rows = parsed; aiUsed = true; }
+  }
 
-  let raw = await askModel(prompt);
-  let rows = parseJSON(raw);
-  if(!Array.isArray(rows) || !rows.length){
-    await new Promise(r=>setTimeout(r,1500));
-    raw = await askModel(prompt);
-    rows = parseJSON(raw);
-  }
-  let aiUsed = false;
-  if(Array.isArray(rows) && rows.length){
-    aiUsed = true;
-  } else {
-    rows = items.map(x=>({ i:x.i, cause: localCause(S.items[x.i]), concept:"", explain:"", confidence:"low" }));
-  }
+  if(!aiUsed) rows = localRows();
 
   const causes = {};
   rows.forEach(r=>{
@@ -530,14 +563,14 @@ ${JSON.stringify(items)}`;
     if(!S.items[i] || Number(S.items[i].lost)<=0) return;
     const cause = ["misconception","careless","incomplete","misread","unprepared"].includes(r.cause) ? r.cause : "misconception";
     S.items[i].cause = cause;
-    S.items[i].concept = r.concept || "";
-    S.items[i].explain = r.explain || "";
+    S.items[i].concept = r.concept || S.items[i].concept || "";
+    S.items[i].explain = r.explain || S.items[i].explain || "";
     S.items[i].confidence = (r.confidence==="high"||r.confidence==="medium") ? r.confidence : "low";
     causes[cause] = (causes[cause]||0) + Number(S.items[i].lost||0);
   });
 
   S.result = { aiUsed, causes, rows };
-  st.textContent = aiUsed ? t("statusDone") : t("statusOffline");
+  st.textContent = aiUsed ? t("statusDone") : t("statusLocal");
   renderResults();
   $("#diagnoseBtn").disabled = false;
   buildPractice();
@@ -558,7 +591,7 @@ function renderResults(){
       <div class="stat"><b class="num">${entries.length?esc(t("causes")[entries[0][0]]):"—"}</b><span>${esc(t("topCauses"))}</span></div>
     </div>`;
 
-  if(!R.aiUsed){
+  if(!R.aiUsed && S.aiOptIn){
     html += `<div class="banner">${esc(t("statusOffline"))} <button id="retryAI" style="margin-inline-start:10px">${LANG==="ar"?"حاول تاني بالذكاء الاصطناعي":"Retry with AI"}</button></div>`;
   }
 
@@ -608,22 +641,40 @@ function renderResults(){
 }
 
 /* ---------------- step 4: practice ---------------- */
+function localPractice(){
+  const weak = Object.entries(S.result.causes).sort((a,b)=>b[1]-a[1]).slice(0,2);
+  const out = [];
+  weak.forEach(([c])=>{
+    const items = S.items.filter(x=>(x.cause||"")===c && Number(x.lost)>0).slice(0,2);
+    items.forEach(x=>{
+      out.push({ q: (LANG==="ar"
+        ? `راجع السؤال: «${x.q}» — اكتب الخطوة اللي فاتتك، وبعدين حلّه تاني من غير ما تبص على الحل.`
+        : `Revisit: "${x.q}" — write the step you missed, then solve it again without looking at the solution.`),
+        a: "" });
+    });
+    out.push({ q: (LANG==="ar"
+      ? `اشرح في سطرين إزاي تتجنب «${t("causes")[c]}» في الامتحان الجاي.`
+      : `In two lines, explain how you avoid "${t("causes")[c]}" in the next exam.`),
+      a: "" });
+  });
+  return out.slice(0,5);
+}
+
 async function buildPractice(){
   $("#step4").classList.remove("hide");
+  if(!S.aiOptIn){
+    S.practice = localPractice();
+    renderPractice();
+    return;
+  }
   $("#practice").innerHTML = `<div class="hint">${esc(t("practiceLoading"))}</div>`;
   const weak = Object.entries(S.result.causes).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);
   const concepts = S.items.filter(x=>x.concept).map(x=>x.concept).slice(0,4);
   const prompt = `Write 5 short practice questions for a student whose weakest areas are: ${weak.join(", ")}${concepts.length?` (topics: ${concepts.join("; ")})`:""}.
 Return strict JSON: [{"q":"question","a":"short answer"}]. Keep each question under 25 words. No markdown.`;
   const raw = await askModel(prompt);
-  let arr = parseJSON(raw);
-  if(!Array.isArray(arr) || !arr.length){
-    arr = weak.flatMap(c=>([
-      {q:(LANG==="ar"?`اشرح في سطرين إزاي تتجنب «${t("causes")[c]}» في سؤال زي اللي غلطت فيه.`:`In two lines, explain how you avoid "${t("causes")[c]}" next time.`), a:""},
-    ])).slice(0,2);
-    if(!arr.length) arr = [{q:(LANG==="ar"?"راجع الأسئلة اللي خسرت فيها درجات وأعد حلها من غير ما تبص على الحل.":"Redo the questions you lost marks on without looking at the solution."), a:""}];
-  }
-  S.practice = arr;
+  const arr = parseJSON(raw);
+  S.practice = (Array.isArray(arr) && arr.length) ? arr : localPractice();
   renderPractice();
 }
 
